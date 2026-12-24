@@ -4,6 +4,7 @@
 
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/abather/spatie-laravel-model-states-actions.svg?style=flat-square)](https://packagist.org/packages/abather/spatie-laravel-model-states-actions)
 [![Total Downloads](https://img.shields.io/packagist/dt/abather/spatie-laravel-model-states-actions.svg?style=flat-square)](https://packagist.org/packages/abather/spatie-laravel-model-states-actions)
+[![Supported Filament versions](https://img.shields.io/badge/filament-4.x%20%7C%205.x-f59e0b.svg?style=flat-square)](https://filamentphp.com)
 
 with this package you can display or add actions to your views using state, this package depends on `spatie/laravel-model-states` package.
 ## Installation
