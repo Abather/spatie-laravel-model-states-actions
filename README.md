@@ -1,4 +1,4 @@
-# spatie-laravel-model-states-actions
+# Laravel Model States Actions for Filament
 
 ![Spatie Laravel Model States Actions](https://raw.githubusercontent.com/Abather/spatie-laravel-model-states-actions/main/art/spatie-laravel-model-states-actions-banner.jpg)
 
@@ -6,10 +6,26 @@
 [![Total Downloads](https://img.shields.io/packagist/dt/abather/spatie-laravel-model-states-actions.svg?style=flat-square)](https://packagist.org/packages/abather/spatie-laravel-model-states-actions)
 [![Supported Filament versions](https://img.shields.io/badge/filament-4.x%20%7C%205.x-f59e0b.svg?style=flat-square)](https://filamentphp.com)
 
-with this package you can display or add actions to your views using state, this package depends on `spatie/laravel-model-states` package.
+Display, filter and change the states of [spatie/laravel-model-states](https://spatie.be/docs/laravel-model-states/v2/01-introduction) in Filament:
+
+- **Actions** to change the state from tables and pages. Only the allowed transitions are displayed.
+- **Authorization** with your model policies.
+- **Forms** to ask for more information before changing the state.
+- **Column, entry and select** to display the state with its title, color and icon.
+- **Table filter** by state.
+- **Notifications** after the state changes, translated into English and Arabic.
+
+![Orders table with the state of each order and its available actions](https://raw.githubusercontent.com/Abather/spatie-laravel-model-states-actions/main/art/table.jpg)
+
+## Requirements
+
+- PHP 8.2+ (8.4+ for Laravel 13)
+- Laravel 11.28+, 12 or 13
+- Filament 4 or 5
+
 ## Installation
 
-You can install the package via composer:
+Install the package via Composer:
 
 ```bash
 composer require abather/spatie-laravel-model-states-actions
@@ -17,258 +33,120 @@ composer require abather/spatie-laravel-model-states-actions
 
 ## Usage
 
-Follow the Doc in [ Laravel-model-states ](https://spatie.be/docs/laravel-model-states/v2/01-introduction),
-but for each State you have to extends `Abather\SpatieLaravelModelStatesActions\State` :
+Follow the [laravel-model-states documentation](https://spatie.be/docs/laravel-model-states/v2/01-introduction) to create your states, but extend `Abather\SpatieLaravelModelStatesActions\State` in your base state class:
 
 ```php
 use Abather\SpatieLaravelModelStatesActions\State;
 use Spatie\ModelStates\StateConfig;
 
-abstract class PaymentState extends State
-{   
+abstract class OrderState extends State
+{
     public static function config(): StateConfig
     {
         return parent::config()
             ->default(Pending::class)
             ->allowTransition(Pending::class, Paid::class)
-            ->allowTransition(Pending::class, Failed::class)
-        ;
+            ->allowTransition(Pending::class, Canceled::class);
     }
 }
 ```
 
-### state field
-
-by default the package expects the state to be stored in a field called `state`, if you use another field you can pass it to the services:
+Then add the state to your resource table:
 
 ```php
-StateActionsService::make(Order::class, 'importance')->actions()
-StateFilterService::make(Order::class, 'importance')->tableFilter()
-```
+use Abather\SpatieLaravelModelStatesActions\Services\StateActionsService;
+use Abather\SpatieLaravelModelStatesActions\Services\StateFilterService;
+use Filament\Tables\Table;
 
-the field will be passed to the actions, so the authorization and the transition will use it.
-
-for the methods that you call on the state itself you can pass the field as well:
-
-```php
-OrderState::textColumn('importance')
-OrderState::textEntry('importance')
-OrderState::formSelect(Order::class, 'importance')
-```
-
-or you can override `$state_key` in your base state class and skip passing the field every time:
-
-```php
-abstract class OrderState extends State
-{
-    public static string $state_key = 'importance';
-}
-```
-
-### state name
-
-you can name your states as you do in Spatie package:
-
-```php
-class Paid extends PaymentState
-{
-    public static $name = 'paid';
-}
-```
-
-the package will resolve the name back to the state class, and the value that stored in the database will be used for the select options and the filters.
-
-### configure authorization
-
-you can define ability name for each state that well be used to determine if the user can change the state or not as:
-
-```php
-<?php
-
-namespace App\States\Order;
-
-class Canceled extends OrderState
-{
-    protected static ?string $ability = 'cancel';
-}
-```
-
-that mean it well look to ability name called `cancel` in OrderPolicy class.
-
-also you can skip authorization by override the attribute `$skip_authorization = true`
-
-keep in mind that the package also chick if you can transfer to the state using `canTransitionTo(Cancel::class)` that come with Spatie Package you can view it [here](https://spatie.be/docs/laravel-model-states/v2/working-with-transitions/01-configuring-transitions#content-using-transitions)
-
-### Customize Action Icon & Color
-
-you can custom the state color and icon by overriding the attributes `$color` & `$icon`
-
-```php
-<?php
-
-namespace App\States\Contract;
-
-class Canceled extends ContractState
-{
-    protected static ?string $color = 'danger';
-    protected static ?string $icon = 'heroicon-o-cursor-arrow-rays';
-}
-```
-for these attributes you have to follow Filament Doc about each one of them [Icon Doc](https://filamentphp.com/docs/5.x/styling/icons), [Color Doc](https://filamentphp.com/docs/5.x/styling/colors)
-
-### Localization
-
-you need to create `states.php` file to translate the state and the structure of each state should be as:
-
-```php
-    'ClassName' => [
-        'title' => '', //This is the name that well be displayed.
-        'label' => '', //This is the action name that used in action button.
-    ],
-```
-
-### Display Current State
-To display the current state in Table you can use `StateClass::textColumn()` as column in table:
-
-```php
- public static function table(Table $table): Table
+public static function table(Table $table): Table
 {
     return $table
         ->columns([
-            //Other Columns
-            ContractState::textColumn(),
-            //Other Columns
+            OrderState::textColumn(),
+        ])
+        ->filters([
+            StateFilterService::make(Order::class)->tableFilter(),
+        ])
+        ->recordActions([
+            ...StateActionsService::make(Order::class)->actions(),
         ]);
 }
 ```
 
-if you went to display the current state in Edit or Info List you can do so by adding `state->display()` method to header actions:
+## Actions
+
+`actions()` returns an array of `Filament\Actions\Action` objects, so you can use it anywhere that accepts actions. An action is displayed only when the transition is allowed and the user is [authorized](#authorization).
+
+> `tableActions()` and `tableAction()` are deprecated and will be removed in a future version. Use `actions()` and `action()` instead.
+
+### In a page
 
 ```php
-class ViewContract extends ViewRecord
+use Abather\SpatieLaravelModelStatesActions\Services\StateActionsService;
+use Filament\Resources\Pages\ViewRecord;
+
+class ViewOrder extends ViewRecord
 {
-    protected static string $resource = ContractResource::class;
+    protected static string $resource = OrderResource::class;
 
     protected function getHeaderActions(): array
     {
         return [
-            //Other Actions
-            $this->record->state->display(),
-            //Other Actions
-        ];
-    }
-}
-```
-feel free to add it to any place that accept `Filament\Actions\Action` object.
-
-to display the state as normal `TextEntry` inside `InfoList` you can do so by using `StateClass::textEntry()`:
-
-```php
-
-    public static function infolist(Schema $schema): Schema
-    {
-        return $schema
-            ->components([
-                //...
-                ContractState::textEntry(),
-                //...
-            ]);
-    }
-
-```
-
-to include the select form filed use `formSelect(static::getModel())` method:
-
-```php
-public static function form(Schema $schema): Schema
-    {
-        return $schema
-            ->components([
-                //....
-                ContractState::formSelect(static::getModel()),
-                //...
-             ]);
-    }
-```
-### View actions in Table:
-
-you can view the available actions 'depends on authorizations as states configuration':
-```php
-    public static function table(Table $table): Table
-    {
-        return $table
-            ->columns([])
-            ->recordActions([
-                    ...StateActionsService::make(static::getModel())->actions(),
-            ]);
-    }
-```
-`tableActions()` and `tableAction()` are deprecated and will be removed in a future version, use `actions()` and `action()` instead.
-
-### View actions in any page
-
-you can view the available actions 'depends on authorizations as states configuration' in any resource page:
-```php
-class ViewContract extends ViewRecord
-{
-    protected static string $resource = ContractResource::class;
-
-    protected function getHeaderActions(): array
-    {
-        return [
-            ...StateActionsService::make(Contract::class)
-                ->actions(),
+            ...StateActionsService::make(Order::class)->actions(),
         ];
     }
 }
 ```
 
-`actions()` will return an array of `Filament\Actions\Action` objects, that mean you can use it any place that accept `Action` object.
+### As a group
 
-### View actions as group
-
-you can view available actions in any resource page as group :
+Pass the record to display its current state on the group button:
 
 ```php
-class ViewContract extends ViewRecord
+protected function getHeaderActions(): array
 {
-    protected static string $resource = ContractResource::class;
-
-    protected function getHeaderActions(): array
-    {
-        return [
-            StateActionsService::make((static::$resource)::getModel(), 'importance')
-                    ->excludeStates($this->record->importance)
-                    ->actionsAsGroup($this->record)
-        ];
-    }
+    return [
+        StateActionsService::make(Order::class)->actionsAsGroup($this->record),
+    ];
 }
 ```
 
-if you don't pass the `record` it will not display the current state.
+![Order page with the available actions grouped under the current state](https://raw.githubusercontent.com/Abather/spatie-laravel-model-states-actions/main/art/group.jpg)
 
-### Config ordering actions
-if you went to display available actions in specific order you can do so by overriding `$order` attribute in each State.
+### Order
+
+Set `$order` in each state to order the actions. States with the same order keep the order they were registered in.
 
 ```php
-class Approved extends PaymentState
+class Paid extends OrderState
 {
-    public static int $order = 1;    
+    public static int $order = 1;
 }
 ```
 
+### Include or exclude states
+
+Hide a state from all the actions by setting `$exclude_from_actions`:
+
 ```php
-class Rejected extends PaymentState
+class Pending extends OrderState
 {
-    public static int $order = 2;
+    public static bool $exclude_from_actions = true;
 }
 ```
 
-states with the same order will keep the order they were registered in.
+Or change what is displayed in one place:
 
-### Add form to the action
+```php
+StateActionsService::make(Order::class)
+    ->includeStates(Pending::class)
+    ->excludeStates([Paid::class, Canceled::class])
+    ->actions();
+```
 
-you can ask the user for more information before changing the state by overriding `getActionForm()` in the state:
+### Form
+
+Override `getActionForm()` to ask the user for more information before changing the state:
 
 ```php
 use Filament\Forms\Components\Textarea;
@@ -285,7 +163,9 @@ class Canceled extends OrderState
 }
 ```
 
-the form data will be passed as an array to your [custom transition class](https://spatie.be/docs/laravel-model-states/v2/working-with-transitions/02-custom-transition-classes) after the model:
+![Cancel action asking for a reason](https://raw.githubusercontent.com/Abather/spatie-laravel-model-states-actions/main/art/form.jpg)
+
+The form data is passed as an array to your [custom transition class](https://spatie.be/docs/laravel-model-states/v2/working-with-transitions/02-custom-transition-classes), after the model:
 
 ```php
 use Spatie\ModelStates\Transition;
@@ -307,153 +187,213 @@ class ToCanceled extends Transition
 }
 ```
 
-keep the default value `$data = []`, because the transition is also created without data to check if the action should be displayed.
-
-if your transition extends Spatie `DefaultTransition` the data will be passed after `$model`, `$field` and `$newState`.
-
-### action without confirmation modal
-
-if you don't went the conformation modal you can set attribute `$requires_confirmation` to `false` in the state:
+Register the transition class in the base state class:
 
 ```php
-<?php
+->allowTransition(Pending::class, Canceled::class, ToCanceled::class)
+```
 
-namespace App\States\Contract;
+Keep the default value `$data = []`, because the transition is also created without data to check if the action should be displayed.
 
-class Canceled extends ContractState
+If your transition extends `Spatie\ModelStates\DefaultTransition`, the data is passed after `$model`, `$field` and `$newState`.
+
+### Confirmation
+
+Every action asks for confirmation. To disable it, set `$requires_confirmation` to `false` in one state, or in the base state class to disable it for all of them:
+
+```php
+class Paid extends OrderState
 {
     protected static ?bool $requires_confirmation = false;
 }
 ```
 
-or change it in the base state class:
+## Authorization
+
+The package checks the model policy before it displays an action or changes the state. The ability name is the state class name in camel case, so `Paid` uses `paid`. Set `$ability` to use another name:
 
 ```php
-<?php
-
-namespace App\States\Order;
-
-use App\States\State;
-use Spatie\ModelStates\Attributes;
-
-abstract class OrderState extends State
+class Canceled extends OrderState
 {
-    protected static ?bool $requires_confirmation = false;
-}
-
-```
-
-this will stop confirmation modal to all states under this class.
-
-### Notifications & live refresh
-
-whenever a state transition completes, the package will automatically:
-
-- send a success notification to the user.
-- refresh the Livewire component that triggered the action, so the new state is reflected right away without a manual page reload.
-
-the default notification title is:
-
-```
-State changed to :state.
-```
-
-where `:state` is replaced with the state's `title()`.
-
-you can disable the notification entirely by overriding `$send_notification` in your state:
-
-```php
-<?php
-
-namespace App\States\Contract;
-
-class Canceled extends ContractState
-{
-    protected static ?bool $send_notification = false;
+    protected static ?string $ability = 'cancel';
 }
 ```
 
-or customize the title and add a body per state by overriding `$success_notification_title` and `$success_notification_body`:
-
 ```php
-<?php
-
-namespace App\States\Payment;
-
-class Approved extends PaymentState
+class OrderPolicy
 {
-    protected static ?string $success_notification_title = 'Payment approved!';
-    protected static ?string $success_notification_body = 'The payment has been marked as approved.';
-}
-```
-
-since a static property can only hold a fixed value, if you need translated text (or anything that needs parameters, like `:state`) override the `successNotificationTitle()`/`successNotificationBody()` methods instead and use `__()`:
-
-```php
-<?php
-
-namespace App\States\Payment;
-
-class Approved extends PaymentState
-{
-    public static function successNotificationTitle(): ?string
+    public function cancel(User $user, Order $order): bool
     {
-        return __('payments.notifications.approved', ['state' => static::title()]);
+        return $user->id === $order->user_id;
     }
 }
 ```
 
-if you don't override `$success_notification_title`, the default text is resolved from the package's own translation file, so it's available out of the box in both English and Arabic without any extra setup on your end.
-
-#### disable the refresh
-
-Livewire already renders the component again after the action, so tables, `textEntry()` and `actionsAsGroup()` display the new state without the extra refresh. it is only needed if your header actions depend on the current state when they are built, like `$this->record->state->display()` or `excludeStates($this->record->state)`.
-
-if you don't need it you can save the extra request by overriding `$refresh_component` in the state, or in the base state class to disable it for all states:
+To skip the policy, set `$skip_authorization` to `true`:
 
 ```php
-<?php
+protected static ?bool $skip_authorization = true;
+```
 
-namespace App\States\Order;
+The transition itself is always checked using [`canTransitionTo()`](https://spatie.be/docs/laravel-model-states/v2/working-with-transitions/01-configuring-transitions), even if the policy is skipped. Actions are never displayed to guests.
 
-abstract class OrderState extends State
+## Displaying the state
+
+In a table:
+
+```php
+OrderState::textColumn()
+```
+
+In an infolist:
+
+```php
+use Filament\Schemas\Schema;
+
+public static function infolist(Schema $schema): Schema
 {
-    protected static ?bool $refresh_component = false;
+    return $schema
+        ->components([
+            OrderState::textEntry(),
+        ]);
 }
 ```
 
-## Add State Filters To Table
-
-you can include state filters to your table by using `StateFilterService::make(Contract::class)->tableFilter()`as:
+In a form, as a select with all the states:
 
 ```php
-public static function table(Table $table): Table
-    {
-        return $table
-            ->columns([
-                //
-            ])
-            ->filters([
-                StateFilterService::make(static::getModel())
-                    ->tableFilter(),
-            ]);
-    }
+use Filament\Schemas\Schema;
+
+public static function form(Schema $schema): Schema
+{
+    return $schema
+        ->components([
+            OrderState::formSelect(Order::class),
+        ]);
+}
 ```
 
-the filter will use the field that passed to the service, so if your state stored in another field you only need to pass it once:
+In the header of a page, as a disabled button:
 
 ```php
-StateFilterService::make(static::getModel(), 'importance')
-    ->tableFilter(),
+protected function getHeaderActions(): array
+{
+    return [
+        $this->record->state->display(),
+    ];
+}
 ```
 
-you can hide a state from the filters by overriding `$exclude_from_filters` in the state:
+Pass `without_icon: true` to `textColumn()`, `textEntry()` or `display()` to hide the icon.
+
+### Color and icon
+
+```php
+class Canceled extends OrderState
+{
+    protected static ?string $color = 'danger';
+
+    protected static ?string $icon = 'heroicon-o-x-circle';
+}
+```
+
+See the Filament documentation about [colors](https://filamentphp.com/docs/5.x/styling/colors) and [icons](https://filamentphp.com/docs/5.x/styling/icons).
+
+### Title and label
+
+Each state has a `title` to display it, like "Paid", and a `label` for its action button, like "Pay". Both use the class name by default. To change or translate them, create `lang/en/states.php`:
+
+```php
+return [
+    'Paid' => [
+        'title' => 'Paid',
+        'label' => 'Pay',
+    ],
+];
+```
+
+## Filters
+
+Add a state filter to your table:
+
+```php
+StateFilterService::make(Order::class)->tableFilter()
+```
+
+Hide a state from the filter by setting `$exclude_from_filters`:
 
 ```php
 class Canceled extends OrderState
 {
     public static bool $exclude_from_filters = true;
 }
+```
+
+## Using another field
+
+The package expects the state in a field called `state`. If you use another one, pass it to the services and methods:
+
+```php
+StateActionsService::make(Order::class, 'importance')->actions();
+StateFilterService::make(Order::class, 'importance')->tableFilter();
+
+ImportanceState::textColumn('importance');
+ImportanceState::textEntry('importance');
+ImportanceState::formSelect(Order::class, 'importance');
+```
+
+For the methods of the state, you can set `$state_key` in the base state class instead of passing the field every time:
+
+```php
+abstract class ImportanceState extends State
+{
+    public static string $state_key = 'importance';
+}
+```
+
+## Notifications
+
+A success notification is sent after the state changes:
+
+![Notification displayed after the state changed to Paid](https://raw.githubusercontent.com/Abather/spatie-laravel-model-states-actions/main/art/notification.jpg)
+
+Customize it in the state:
+
+```php
+class Paid extends OrderState
+{
+    protected static ?string $success_notification_title = 'Order paid!';
+
+    protected static ?string $success_notification_body = 'The order is ready to be shipped.';
+}
+```
+
+If you need a translation, override the methods instead:
+
+```php
+class Paid extends OrderState
+{
+    public static function successNotificationTitle(): ?string
+    {
+        return __('orders.notifications.paid', ['state' => static::title()]);
+    }
+}
+```
+
+Or disable it:
+
+```php
+protected static ?bool $send_notification = false;
+```
+
+## Refreshing the page
+
+After the state changes, the Livewire component is refreshed. Tables, `textEntry()` and `actionsAsGroup()` display the new state without it. It is only needed when your header actions read the current state while they are built, like `$this->record->state->display()`.
+
+If you don't need it, save the extra request by disabling it in the state, or in the base state class for all of them:
+
+```php
+protected static ?bool $refresh_component = false;
 ```
 
 ## Testing
@@ -464,21 +404,21 @@ composer test
 
 ## Changelog
 
-Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed recently.
+See [CHANGELOG](CHANGELOG.md) for what has changed recently.
 
 ## Contributing
 
-Pull requests are welcome, please add a test for your change and run `composer test` before you open one.
+Pull requests are welcome. Please add a test for your change and run `composer test` before you open one.
 
 ## Security Vulnerabilities
 
-Please review [our security policy](../../security/policy) on how to report security vulnerabilities.
+Please report vulnerabilities privately, as described in [our security policy](https://github.com/Abather/spatie-laravel-model-states-actions/security/policy).
 
 ## Credits
 
 - [Mohammed Aljuraysh](https://github.com/Abather)
-- [All Contributors](../../contributors)
+- [All Contributors](https://github.com/Abather/spatie-laravel-model-states-actions/graphs/contributors)
 
 ## License
 
-The MIT License (MIT). Please see [License File](LICENSE.md) for more information.
+The MIT License (MIT). See [License File](LICENSE.md) for more information.
