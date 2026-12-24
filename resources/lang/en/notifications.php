@@ -1,5 +1,5 @@
 <?php
 
 return [
-    'success' => 'States transitioned to (:state) successfully.',
+    'success' => 'State changed to :state.',
 ];

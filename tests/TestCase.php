@@ -3,19 +3,13 @@
 namespace Abather\SpatieLaravelModelStatesActions\Tests;
 
 use Abather\SpatieLaravelModelStatesActions\SpatieLaravelModelStatesActionsServiceProvider;
-use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use Orchestra\Testbench\TestCase as Orchestra;
 
 class TestCase extends Orchestra
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        Factory::guessFactoryNamesUsing(
-            fn (string $modelName) => 'Abather\\SpatieLaravelModelStatesActions\\Database\\Factories\\'.class_basename($modelName).'Factory'
-        );
-    }
+    protected $enablesPackageDiscoveries = true;
 
     protected function getPackageProviders($app)
     {
@@ -26,11 +20,17 @@ class TestCase extends Orchestra
 
     public function getEnvironmentSetUp($app)
     {
+        config()->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
         config()->set('database.default', 'testing');
+    }
 
-        /*
-        $migration = include __DIR__.'/../database/migrations/create_spatie-laravel-model-states-actions_table.php.stub';
-        $migration->up();
-        */
+    protected function defineDatabaseMigrations()
+    {
+        Schema::create('orders', function (Blueprint $table) {
+            $table->id();
+            $table->string('state')->nullable();
+            $table->string('reason')->nullable();
+            $table->timestamps();
+        });
     }
 }

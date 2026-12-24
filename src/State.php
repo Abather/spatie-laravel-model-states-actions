@@ -4,7 +4,6 @@ namespace Abather\SpatieLaravelModelStatesActions;
 
 use Abather\SpatieLaravelModelStatesActions\Services\ChangStateService;
 use Filament\Actions\Action;
-use Filament\Actions\Action as TableAction;
 use Filament\Forms\Components\Select;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
@@ -27,8 +26,6 @@ abstract class State extends base
 
     protected static ?string $ability = null;
 
-    protected static ?string $notification_ability = null;
-
     protected static ?string $icon = 'heroicon-o-cursor-arrow-rays';
 
     protected static ?string $color = 'primary';
@@ -38,6 +35,8 @@ abstract class State extends base
     protected static ?bool $requires_confirmation = true;
 
     protected static ?bool $send_notification = true;
+
+    protected static ?bool $refresh_component = true;
 
     protected static ?string $success_notification_title = null;
 
@@ -119,11 +118,6 @@ abstract class State extends base
         return static::$ability ?? str(static::class)->classBasename()->camel();
     }
 
-    public static function notificationAbility(): string
-    {
-        return static::$notification_ability ?? str(static::class)->classBasename()->camel();
-    }
-
     public static function getActionForm(?Model $record = null): array
     {
         return [];
@@ -154,28 +148,24 @@ abstract class State extends base
         return static::$exclude_from_filters;
     }
 
-    public static function tableAction($user, ?string $field = null): TableAction
+    /**
+     * @deprecated Use `action()` instead, it will be removed in a future version.
+     */
+    public static function tableAction($user, ?string $field = null): Action
     {
-        return TableAction::make(class_basename(static::class))
-            ->label(static::label())
-            ->color(static::color())
-            ->icon(static::icon())
-            ->form(fn (Model $record) => static::getActionForm($record))
-            ->authorize(fn (Model $record) => static::isAuthorized($user, $record, null, $field))
-            ->action(fn (Model $record, ?array $data) => static::transferToMe($record, $user, $data, $field))
-            ->requiresConfirmation(static::requiresConfirmation());
+        return static::action($user, $field);
     }
 
     public static function action($user, ?string $field = null): Action
     {
         return Action::make(class_basename(static::class))
             ->label(static::label())
-            ->form(fn (Model $record) => static::getActionForm($record))
+            ->schema(fn (Model $record) => static::getActionForm($record))
             ->color(static::color())
             ->icon(static::icon())
             ->authorize(fn (Model $record) => static::isAuthorized($user, $record, null, $field))
             ->action(fn (Model $record, ?array $data) => static::transferToMe($record, $user, $data, $field))
-            ->after(fn (LivewireComponent $livewire) => $livewire->js('$wire.$refresh()'))
+            ->when(static::refreshComponent(), fn (Action $component) => $component->after(fn (LivewireComponent $livewire) => $livewire->js('$wire.$refresh()')))
             ->requiresConfirmation(static::requiresConfirmation());
     }
 
@@ -263,6 +253,7 @@ abstract class State extends base
         ChangStateService::make($record, $user)
             ->attribute(static::getStateKeyName($field))
             ->skipAuthorization(static::skipAuthorization())
+            ->data($data ?? [])
             ->to(static::class);
 
         if (static::sendNotification()) {
@@ -289,6 +280,13 @@ abstract class State extends base
         return static::$send_notification;
     }
 
+    //Only needed for what is built from the state before the action runs, like display() in the header actions.
+
+    public static function refreshComponent(): bool
+    {
+        return static::$refresh_component;
+    }
+
     public static function successNotificationTitle(): ?string
     {
         return static::$success_notification_title ?? __('spatie-laravel-model-states-actions::notifications.success', ['state' => static::title()]);
@@ -303,7 +301,7 @@ abstract class State extends base
     {
         $finalState = $finalState ?? static::class;
 
-        if (!$record->{$finalState::getStateKeyName($field)}->canTransitionTo($finalState)) {
+        if (! $user || ! $record->{$finalState::getStateKeyName($field)}?->canTransitionTo($finalState)) {
             return false;
         }
 

@@ -6,44 +6,28 @@ use Filament\Actions\ActionGroup;
 
 class StateActionsService extends _BaseService
 {
+    /**
+     * @deprecated Use `actions()` instead, it will be removed in a future version.
+     */
     public function tableActions(): array
     {
-        $actions = [];
-
-        foreach ($this->getStates() as $state) {
-            if ($state::includeToActions() || in_array($state, $this->include_states)) {
-                $actions[$this->getActionOrder($actions, $state::order())] = $state::tableAction($this->user, $this->field);
-            }
-        }
-
-        ksort($actions);
-
-        return $actions;
-    }
-
-    private function getActionOrder(array $actions, int $order = 0): int
-    {
-        if (array_key_exists($order, $actions)) {
-            return $this->getActionOrder($actions, $order + 1);
-        }
-
-        return $order;
+        return $this->actions();
     }
 
     public function actions(): array
     {
+        return array_map(fn ($state) => $state::action($this->user, $this->field), $this->getOrderedStates());
+    }
 
-        $actions = [];
+    //States with the same order will keep the order they were registered in.
 
-        foreach ($this->getStates() as $state) {
-            if ($state::includeToActions() || in_array($state, $this->include_states)) {
-                $actions[$this->getActionOrder($actions, $state::order())] = $state::action($this->user, $this->field);
-            }
-        }
-
-        ksort($actions);
-
-        return $actions;
+    private function getOrderedStates(): array
+    {
+        return collect($this->getStates())
+            ->filter(fn ($state) => $state::includeToActions() || in_array($state, $this->include_states))
+            ->sortBy(fn ($state) => $state::order())
+            ->values()
+            ->all();
     }
 
     public function actionsAsGroup($record = null, $button = true): ActionGroup
@@ -54,9 +38,9 @@ class StateActionsService extends _BaseService
             ->when($button, function ($component) {
                 $component->button();
             })
-            ->when($record, function ($component) use ($record) {
+            ->when($record?->{$this->field}, function ($component) use ($record) {
                 $component->color(fn () => $record->{$this->field}->color())
-                    ->label(fn () => $record->{$this->field}->label())
+                    ->label(fn () => $record->{$this->field}->title())
                     ->icon(fn () => $record->{$this->field}->icon());
             });
     }

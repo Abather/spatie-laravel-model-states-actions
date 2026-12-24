@@ -113,7 +113,8 @@ class Canceled extends ContractState
     protected static ?string $icon = 'heroicon-o-cursor-arrow-rays';
 }
 ```
-for these attributes you have to follow Filament Doc about each one of them [Icon Doc](https://filamentphp.com/docs/3.x/support/icons), [Color Doc](https://filamentphp.com/docs/3.x/support/colors)
+for these attributes you have to follow Filament Doc about each one of them [Icon Doc](https://filamentphp.com/docs/5.x/styling/icons), [Color Doc](https://filamentphp.com/docs/5.x/styling/colors)
+
 ### Localization
 
 you need to create `states.php` file to translate the state and the structure of each state should be as:
@@ -126,7 +127,7 @@ you need to create `states.php` file to translate the state and the structure of
 ```
 
 ### Display Current State
-To display the current state in Table you can use `StateClass::stateTextColumn()` as column in table:
+To display the current state in Table you can use `StateClass::textColumn()` as column in table:
 
 ```php
  public static function table(Table $table): Table
@@ -163,10 +164,10 @@ to display the state as normal `TextEntry` inside `InfoList` you can do so by us
 
 ```php
 
-    public static function infolist(Infolist $infolist): Infolist
+    public static function infolist(Schema $schema): Schema
     {
-        return $infolist
-            ->schema([
+        return $schema
+            ->components([
                 //...
                 ContractState::textEntry(),
                 //...
@@ -178,10 +179,10 @@ to display the state as normal `TextEntry` inside `InfoList` you can do so by us
 to include the select form filed use `formSelect(static::getModel())` method:
 
 ```php
-public static function form(Form $form): Form
+public static function form(Schema $schema): Schema
     {
-        return $form
-            ->schema([
+        return $schema
+            ->components([
                 //....
                 ContractState::formSelect(static::getModel()),
                 //...
@@ -196,12 +197,12 @@ you can view the available actions 'depends on authorizations as states configur
     {
         return $table
             ->columns([])
-            ->actions([
-                    ...StateActionsService::make(static::getModel())->tableActions(),
+            ->recordActions([
+                    ...StateActionsService::make(static::getModel())->actions(),
             ]);
     }
 ```
-`tableActions()` method well return an array of `Filament\Tables\Actions\Action` objects.
+`tableActions()` and `tableAction()` are deprecated and will be removed in a future version, use `actions()` and `action()` instead.
 
 ### View actions in any page
 
@@ -262,6 +263,53 @@ class Rejected extends PaymentState
 }
 ```
 
+states with the same order will keep the order they were registered in.
+
+### Add form to the action
+
+you can ask the user for more information before changing the state by overriding `getActionForm()` in the state:
+
+```php
+use Filament\Forms\Components\Textarea;
+use Illuminate\Database\Eloquent\Model;
+
+class Canceled extends OrderState
+{
+    public static function getActionForm(?Model $record = null): array
+    {
+        return [
+            Textarea::make('reason')->required(),
+        ];
+    }
+}
+```
+
+the form data will be passed as an array to your [custom transition class](https://spatie.be/docs/laravel-model-states/v2/working-with-transitions/02-custom-transition-classes) after the model:
+
+```php
+use Spatie\ModelStates\Transition;
+
+class ToCanceled extends Transition
+{
+    public function __construct(private Order $order, private array $data = [])
+    {
+    }
+
+    public function handle(): Order
+    {
+        $this->order->cancel_reason = $this->data['reason'];
+        $this->order->state = new Canceled($this->order);
+        $this->order->save();
+
+        return $this->order;
+    }
+}
+```
+
+keep the default value `$data = []`, because the transition is also created without data to check if the action should be displayed.
+
+if your transition extends Spatie `DefaultTransition` the data will be passed after `$model`, `$field` and `$newState`.
+
 ### action without confirmation modal
 
 if you don't went the conformation modal you can set attribute `$requires_confirmation` to `false` in the state:
@@ -306,7 +354,7 @@ whenever a state transition completes, the package will automatically:
 the default notification title is:
 
 ```
-States transitioned to (:state) successfully.
+State changed to :state.
 ```
 
 where `:state` is replaced with the state's `title()`.
@@ -356,6 +404,23 @@ class Approved extends PaymentState
 
 if you don't override `$success_notification_title`, the default text is resolved from the package's own translation file, so it's available out of the box in both English and Arabic without any extra setup on your end.
 
+#### disable the refresh
+
+Livewire already renders the component again after the action, so tables, `textEntry()` and `actionsAsGroup()` display the new state without the extra refresh. it is only needed if your header actions depend on the current state when they are built, like `$this->record->state->display()` or `excludeStates($this->record->state)`.
+
+if you don't need it you can save the extra request by overriding `$refresh_component` in the state, or in the base state class to disable it for all states:
+
+```php
+<?php
+
+namespace App\States\Order;
+
+abstract class OrderState extends State
+{
+    protected static ?bool $refresh_component = false;
+}
+```
+
 ## Add State Filters To Table
 
 you can include state filters to your table by using `StateFilterService::make(Contract::class)->tableFilter()`as:
@@ -402,7 +467,7 @@ Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed re
 
 ## Contributing
 
-Please see [CONTRIBUTING](CONTRIBUTING.md) for details.
+Pull requests are welcome, please add a test for your change and run `composer test` before you open one.
 
 ## Security Vulnerabilities
 

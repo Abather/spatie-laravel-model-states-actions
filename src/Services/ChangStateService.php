@@ -12,13 +12,15 @@ class ChangStateService
 
     private ?string $ability = null;
 
-    private User $user;
+    private ?User $user;
 
     private string $to;
 
     private string $attribute = 'state';
 
     private bool $skip_authorization = false;
+
+    private array $data = [];
 
     public function __construct(private Model $model, ?User $user = null)
     {
@@ -31,7 +33,7 @@ class ChangStateService
 
         $this->authorized();
 
-        $this->model->{$this->attribute}->transitionTo($this->to);
+        $this->model->{$this->attribute}->transitionTo($this->to, ...$this->transitionArguments());
     }
 
     public function attribute(string $attribute = 'state'): static
@@ -65,14 +67,28 @@ class ChangStateService
         return $this->skip_authorization;
     }
 
+    //The data will be passed as an array to the transition class, as the last argument of its constructor.
+
+    public function data(array $data): static
+    {
+        $this->data = $data;
+
+        return $this;
+    }
+
+    private function transitionArguments(): array
+    {
+        return $this->data === [] ? [] : [$this->data];
+    }
+
     private function authorized()
     {
-        abort_unless($this->model->{$this->attribute}->canTransitionTo($this->to), 403);
+        abort_unless($this->model->{$this->attribute}?->canTransitionTo($this->to, ...$this->transitionArguments()), 403);
 
         if ($this->isAuthorizationSkipped()) {
             return;
         }
 
-        abort_unless($this->user->can($this->getAbility(), $this->model), 403);
+        abort_unless($this->user?->can($this->getAbility(), $this->model), 403);
     }
 }
