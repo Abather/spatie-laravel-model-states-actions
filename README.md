@@ -1,5 +1,7 @@
 # spatie-laravel-model-states-actions
 
+![Spatie Laravel Model States Actions](https://raw.githubusercontent.com/Abather/spatie-laravel-model-states-actions/main/art/spatie-laravel-model-states-actions-banner.jpg)
+
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/abather/spatie-laravel-model-states-actions.svg?style=flat-square)](https://packagist.org/packages/abather/spatie-laravel-model-states-actions)
 [![Total Downloads](https://img.shields.io/packagist/dt/abather/spatie-laravel-model-states-actions.svg?style=flat-square)](https://packagist.org/packages/abather/spatie-laravel-model-states-actions)
 
